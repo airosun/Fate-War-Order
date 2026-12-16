@@ -233,7 +233,7 @@
       </div>
       <div class="field" id="field">
         <div><div class="row enemy" id="row1"></div><div class="rowlabel" id="lab1"></div></div>
-        <div class="center" id="center"><div class="actbanner" id="banner"></div><div class="prompt" id="prompt"></div></div>
+        <div class="center" id="center"><div class="prompt" id="prompt"></div></div>
         <div><div class="rowlabel" id="lab0"></div><div class="row ally" id="row0"></div></div>
         <div class="fxlayer" id="fxlayer"></div>
       </div>
@@ -281,7 +281,7 @@
       <div class="tokwrap">${ICONS.token(kit, { uid: 'u' + u.id })}<div class="cornerbadge">${u.summon ? '' : ICONS.cls(u.cls, 20) + ICONS.path(u.path, 20)}</div><div class="npbadge hidden">NP READY</div></div>
       <div class="uname">${h(u.name)}</div>
       <div class="bar"><div class="ghost"></div><div class="fill"></div><div class="shield"></div><div class="txt"></div></div>
-      ${u.summon ? '' : '<div class="ebar"><div class="fill"></div></div>'}
+      ${u.summon ? '' : '<div class="ebar"><div class="fill"></div><div class="txt"></div></div>'}
       <div class="resline"></div>
       <div class="stline"></div>
     </div>`;
@@ -323,15 +323,16 @@
     c.querySelector('.bar .ghost').style.width = hp * 100 + '%';
     const sh = (u.statuses.find((s) => s.key === 'shield') || {}).value || 0;
     c.querySelector('.bar .shield').style.width = Math.min(100, (sh / u.maxHp) * 100) + '%';
-    c.querySelector('.bar .txt').textContent = `${Math.max(0, Math.round(u.hp))} / ${u.maxHp}${sh ? '  +' + Math.round(sh) : ''}`;
+    c.querySelector('.bar .txt').textContent = `${Math.max(0, Math.round(u.hp)).toLocaleString()} / ${u.maxHp.toLocaleString()}${sh ? '  +' + Math.round(sh) + ' 🛡' : ''}`;
     c.classList.toggle('low', hp < 0.35);
     c.classList.toggle('dead', !u.alive);
     const eb = c.querySelector('.ebar');
     if (eb) {
       const e = u.energy / u.maxEnergy;
       eb.querySelector('.fill').style.width = Math.min(100, e * 100) + '%';
-      eb.classList.toggle('full', e >= 1);
+      eb.classList.toggle('full', e >= 1 && u.alive);
       eb.title = `Energy ${Math.floor(u.energy)}/${u.maxEnergy}`;
+      eb.querySelector('.txt').textContent = !u.alive ? '' : e >= 1 ? 'NP READY' : 'NP ' + Math.floor(e * 100) + '%';
       c.classList.toggle('npready', e >= 1 && u.alive);
       c.querySelector('.npbadge').classList.toggle('hidden', !(e >= 1 && u.alive));
     }
@@ -355,7 +356,7 @@
       const s = list[+el.dataset.i];
       tipFor(el, () => {
         const def = FWO.STATUS[s.key] || {};
-        return `<b>${h(s.name)}</b>${h(def.desc || '')}<br><span style="color:var(--dim)">${s.kind === 'debuff' ? 'Debuff' : s.kind === 'buff' ? 'Buff' : 'Mark'}${s.stacks > 1 ? ' · ' + s.stacks + ' stacks' : ''}${s.dur != null ? ' · ' + s.dur + ' turn' + (s.dur > 1 ? 's' : '') + ' left' : ' · lasts until removed'}</span>`;
+        return `<b>${h(s.name)}${s.txt ? ' · ' + h(s.txt) : ''}</b>${h(def.desc || '')}<br><span style="color:var(--dim)">${s.kind === 'debuff' ? 'Debuff' : s.kind === 'buff' ? 'Buff' : 'Mark'}${s.stacks > 1 ? ' · ' + s.stacks + ' stacks' : ''}${s.dur != null ? ' · ' + s.dur + ' turn' + (s.dur > 1 ? 's' : '') + ' left' : ' · lasts until removed'}</span>`;
       });
     });
   }
@@ -374,17 +375,71 @@
   }
 
   // --------------------------------------------------------------------- banner & log
-  function showBanner(ev) {
-    const u = B.mirror[ev.unit];
-    const ban = document.getElementById('banner');
-    if (!u || !ban) return;
-    ban.className = 'actbanner show ' + (u.side === B.mySide ? 'ally' : 'enemy');
-    ban.style.borderLeftColor = kindColor[ev.kind];
-    ban.innerHTML = `<div class="ab-tok">${ICONS.token(kitOfSnap(u), { uid: 'ab' })}</div><div><div class="ab-who">${h(u.name)} · ${u.side === B.mySide ? 'your team' : 'enemy'}</div>
-      <div><span class="ab-kind" style="background:${kindColor[ev.kind]}">${kindLabel[ev.kind]}</span><span class="ab-name">${h(ev.name)}</span></div>
-      ${ev.desc ? `<div class="ab-desc">${h(ev.desc)}</div>` : ''}</div>`;
+  // ---- action card: header (who / kind / move) + live list of effects on each servant
+  function newCard(u, kindKey, title, desc) {
+    const center = document.getElementById('center');
+    if (!center || !u) return null;
+    center.querySelectorAll('.actcard').forEach((c) => c.remove());
+    const prompt = document.getElementById('prompt');
+    if (prompt) prompt.innerHTML = '';
+    const card = document.createElement('div');
+    card.className = 'actcard ' + (u.side === B.mySide ? 'ally' : 'enemy');
+    card.style.borderLeftColor = kindColor[kindKey] || 'var(--line)';
+    card.innerHTML = `<div class="ac-head"><div class="ab-tok">${ICONS.token(kitOfSnap(u), { uid: 'ab' })}</div><div style="min-width:0"><div class="ab-who">${h(u.name)} · ${u.side === B.mySide ? 'your team' : 'enemy'}</div>
+      <div>${kindLabel[kindKey] ? `<span class="ab-kind" style="background:${kindColor[kindKey]}">${kindLabel[kindKey]}</span>` : ''}<span class="ab-name">${h(title)}</span></div>
+      ${desc ? `<div class="ab-desc">${h(desc)}</div>` : ''}</div><div class="ac-tag"></div></div><div class="effs"></div>`;
+    center.appendChild(card);
+    B.card = { el: card, rows: {} };
+    return card;
   }
-  function hideBanner() { const b = document.getElementById('banner'); if (b) b.classList.remove('show'); }
+  function showBanner(ev) { newCard(B.mirror[ev.unit], ev.kind, ev.name, ev.desc); }
+  function hideBanner() {
+    if (B && B.card) { B.card.el.classList.add('last'); const t = B.card.el.querySelector('.ac-tag'); if (t) t.textContent = 'Last action'; }
+  }
+  function ensureCard(unitId) {
+    if (B.card && B.card.el.isConnected) return true;
+    const u = B.mirror[unitId];
+    if (!u) return false;
+    newCard(u, null, 'Start of turn', 'Effects that trigger as this servant\'s turn begins.');
+    return true;
+  }
+  // effect rows keyed by unit; numbers aggregate (e.g. multi-hit damage)
+  function effRow(key, label, side) {
+    if (!B.card) return null;
+    let r = B.card.rows[key];
+    if (!r) {
+      const el = document.createElement('div');
+      el.className = 'eff-row';
+      el.innerHTML = `<span class="eff-who ${side === B.mySide ? 'ally' : 'enemy'}">${h(label)}</span>`;
+      B.card.el.querySelector('.effs').appendChild(el);
+      r = B.card.rows[key] = { el, agg: {} };
+    }
+    return r;
+  }
+  function chip(unitId, aggKey, cls, html, update) {
+    const u = B.mirror[unitId];
+    if (!u || !ensureCard(unitId)) return;
+    const r = effRow('u' + unitId, u.name, u.side);
+    if (aggKey && r.agg[aggKey]) { update(r.agg[aggKey]); return; }
+    const c = document.createElement('span');
+    c.className = 'chip2 ' + cls;
+    c.innerHTML = html;
+    r.el.appendChild(c);
+    if (aggKey) { r.agg[aggKey] = { el: c, n: 0, total: 0, crit: false }; if (update) update(r.agg[aggKey]); }
+  }
+  function sideChip(side, delta, value) {
+    if (!B.card) return;
+    const r = effRow('sp' + side, (side === B.mySide ? 'Your' : 'Enemy') + ' team', side);
+    const a = r.agg.sp || (r.agg.sp = (() => { const c = document.createElement('span'); c.className = 'chip2 sp'; r.el.appendChild(c); return { el: c, d: 0 }; })());
+    a.d += delta;
+    a.el.textContent = `${a.d > 0 ? '+' : ''}${a.d} SP → ${value}/${FWO.CONST.SP_MAX}`;
+  }
+  function glow(unitId, cls) {
+    const el = unitEl(unitId);
+    if (!el) return;
+    el.classList.add(cls);
+    setTimeout(() => el.classList.remove(cls), 900 / FX.speed);
+  }
 
   function logTurn(text) { const l = document.getElementById('loglist'); if (!l) return; l.insertAdjacentHTML('afterbegin', `<div class="log-turn">${h(text)}</div>`); }
   let curLog = null;
@@ -418,10 +473,12 @@
       switch (ev.t) {
         case 'turn':
           logTurn(`Cycle ${ev.cycle} · ${u ? u.name : ''}'s turn`);
+          hideBanner(); B.card = null;
           document.querySelectorAll('.ucard.actor').forEach((c) => c.classList.remove('actor'));
           if (unitEl(ev.unit)) unitEl(ev.unit).classList.add('actor');
           break;
         case 'action': {
+          if (B.pendingRead) { await sleep(650); B.pendingRead = false; }
           showBanner(ev);
           logAction(ev);
           // gather the targets this action touches
@@ -452,6 +509,7 @@
           await sleep(ev.kind === 'np' ? 200 : 380);
           if (ev.kind === 'np') { await FX.npBanner(ev.name, u ? u.name : '', color, u && u.side !== B.mySide ? 1 : 0); }
           await FX.play(style || 'slash', ctx);
+          B.pendingRead = true;
           break;
         }
         case 'targets': break;
@@ -460,6 +518,7 @@
           const el = unitEl(ev.unit);
           if (ev.blocked) {
             FX.float(el, ev.blocked === 'evade' ? 'EVADE' : 'BLOCKED', 'info');
+            chip(ev.unit, null, 'info', ev.blocked === 'evade' ? 'Evaded' : 'Invincible blocked a hit');
             logLine(`${nm(ev.unit)}: ${ev.blocked === 'evade' ? 'evaded (Mind\'s Eye)' : 'Invincible blocked the hit'}`);
             await sleep(240);
             break;
@@ -473,16 +532,23 @@
           if (ev.absorbed) FX.float(el, `-${ev.absorbed} shield`, 'shieldtxt');
           if (shown > 0 || !ev.absorbed) FX.float(el, (ev.crit ? 'CRIT ' : '') + (ev.tag && ev.dot ? h(ev.tag) + ' ' : '') + shown.toLocaleString(), cls);
           if (!ev.dot && !ev.self) FX.P.shake(el, ev.crit);
+          glow(ev.unit, 'hit-glow');
+          chip(ev.unit, ev.self ? 'self' : ev.dot ? 'dot' + (ev.tag || '') : 'dmg', ev.crit ? 'crit' : 'dmg', '', (a) => {
+            a.n++; a.total += ev.dmg; a.crit = a.crit || ev.crit;
+            if (a.crit) a.el.className = 'chip2 crit';
+            a.el.textContent = ev.self ? `−${a.total.toLocaleString()} HP (cost)` : `${ev.dot ? (ev.tag || 'DoT') + ' ' : ''}−${a.total.toLocaleString()}${a.n > 1 ? ` (${a.n} hits)` : ''}${a.crit ? ' CRIT' : ''}`;
+          });
+          if (ev.absorbed) chip(ev.unit, 'abs', 'shield', '', (a) => { a.total += ev.absorbed; a.el.textContent = `Shield absorbed ${a.total.toLocaleString()}`; });
           logLine(`${ev.self ? nm(ev.unit) + ' pays' : nm(ev.unit) + (ev.dot ? ' takes ' + (ev.tag || 'damage') : ' takes')} <b>${ev.dmg.toLocaleString()}</b>${ev.crit ? ' (crit)' : ''}${ev.absorbed ? ` (${ev.absorbed} absorbed)` : ''}${ev.self ? ' HP' : ''}`);
           await sleep(ev.dot ? 320 : 150);
           break;
         }
         case 'heal': {
           if (!u) break;
-          if (ev.blocked) { FX.float(unitEl(ev.unit), 'HEAL BLOCKED', 'debuff'); logLine(`${nm(ev.unit)}: heal blocked`); break; }
+          if (ev.blocked) { chip(ev.unit, null, 'debuff', 'Heal blocked'); FX.float(unitEl(ev.unit), 'HEAL BLOCKED', 'debuff'); logLine(`${nm(ev.unit)}: heal blocked`); break; }
           if (ev.hp != null) u.hp = ev.hp;
           updateCard(ev.unit);
-          if (ev.amt > 0) { FX.float(unitEl(ev.unit), '+' + ev.amt.toLocaleString(), 'heal'); logLine(`${nm(ev.unit)} heals <b>${ev.amt}</b>`); }
+          if (ev.amt > 0) { glow(ev.unit, 'buff-glow'); chip(ev.unit, 'heal', 'heal', '', (a) => { a.total += ev.amt; a.el.textContent = `+${a.total.toLocaleString()} HP`; }); FX.float(unitEl(ev.unit), '+' + ev.amt.toLocaleString(), 'heal'); logLine(`${nm(ev.unit)} heals <b>${ev.amt}</b>`); }
           await sleep(120);
           break;
         }
@@ -495,8 +561,13 @@
             if (s) Object.assign(s, { stacks: ev.stacks, dur: ev.dur, value: ev.value, kind: ev.kind, name: ev.name });
             else u.statuses.push({ key: ev.key, name: ev.name, kind: ev.kind, stacks: ev.stacks, dur: ev.dur, value: ev.value });
             updateCard(ev.unit);
-            if (ev.key === 'shield') { FX.P.bubble(el, '#8fd8ff'); FX.float(el, `Shield ${ev.value}`, 'shieldtxt'); }
-            else FX.float(el, (ev.stacks > 1 ? ev.name + ' ×' + ev.stacks : ev.name) + (ev.kind === 'buff' ? ' ▲' : ev.kind === 'debuff' ? ' ▼' : ''), ev.kind === 'debuff' ? 'debuff' : 'buff');
+            const dtxt = ev.dur != null ? ` · ${ev.dur}t` : '';
+            if (ev.key === 'shield') { FX.P.bubble(el, '#8fd8ff'); FX.float(el, `Shield ${ev.value}`, 'shieldtxt'); chip(ev.unit, null, 'shield', `${ICONS.status('shield', 'buff', 14)} Shield ${ev.value}${dtxt}`); }
+            else {
+              FX.float(el, (ev.txt || ev.name) + (ev.stacks > 1 ? ' ×' + ev.stacks : '') + (ev.kind === 'buff' ? ' ▲' : ev.kind === 'debuff' ? ' ▼' : ''), ev.kind === 'debuff' ? 'debuff' : 'buff');
+              chip(ev.unit, 'st_' + ev.key + ev.name, ev.kind === 'debuff' ? 'debuff' : 'buff', '', (a) => { a.el.innerHTML = `${ICONS.status(ev.key, ev.kind, 14)} ${h(ev.name)}${ev.txt ? ' ' + h(ev.txt) : ''}${ev.stacks > 1 ? ' ×' + ev.stacks : ''}${dtxt}`; });
+            }
+            glow(ev.unit, ev.kind === 'debuff' ? 'hit-glow' : 'buff-glow');
             logLine(`${nm(ev.unit)} ${ev.kind === 'debuff' ? 'suffers' : 'gains'} ${h(ev.name)}${ev.stacks > 1 ? ' ×' + ev.stacks : ''}${ev.key === 'shield' ? ' (' + ev.value + ')' : ''}${ev.dur != null ? ' · ' + ev.dur + 't' : ''}`);
             await sleep(110);
           } else if (ev.op === 'remove') {
@@ -504,8 +575,9 @@
             const idx2 = idx >= 0 ? idx : u.statuses.findIndex((x) => x.key === ev.key);
             if (idx2 >= 0) u.statuses.splice(idx2, 1);
             updateCard(ev.unit);
-            if (ev.reason === 'cleanse') { FX.float(unitEl(ev.unit), 'Cleansed ' + ev.name, 'buff'); logLine(`${nm(ev.unit)}: ${h(ev.name)} cleansed`); }
-            if (ev.reason === 'dispel') { FX.float(unitEl(ev.unit), 'Lost ' + ev.name, 'debuff'); logLine(`${nm(ev.unit)}: ${h(ev.name)} removed`); }
+            if (ev.reason === 'cleanse') { chip(ev.unit, null, 'buff', 'Cleansed ' + h(ev.name)); FX.float(unitEl(ev.unit), 'Cleansed ' + ev.name, 'buff'); logLine(`${nm(ev.unit)}: ${h(ev.name)} cleansed`); }
+            if (ev.reason === 'dispel') { chip(ev.unit, null, 'debuff', 'Lost ' + h(ev.name)); FX.float(unitEl(ev.unit), 'Lost ' + ev.name, 'debuff'); logLine(`${nm(ev.unit)}: ${h(ev.name)} removed`); }
+            if (ev.reason === 'broken') chip(ev.unit, null, 'shield', 'Shield broken');
             if (ev.reason === 'broken') logLine(`${nm(ev.unit)}: shield broken`);
           } else if (ev.op === 'tick') {
             const s = u.statuses.find((x) => x.key === ev.key && x.name === ev.name);
@@ -513,36 +585,50 @@
             updateCard(ev.unit);
           } else if (ev.op === 'resist') {
             FX.float(unitEl(ev.unit), ev.reason === 'immune' ? 'IMMUNE' : 'RESIST', 'resist');
+            chip(ev.unit, null, 'info', (ev.reason === 'immune' ? 'Immune to ' : 'Resisted ') + h(ev.name));
             logLine(`${nm(ev.unit)} resisted ${h(ev.name)}`);
             await sleep(120);
           }
           break;
         }
-        case 'energy': if (u) { u.energy = ev.value; updateCard(ev.unit); } break;
+        case 'energy':
+          if (u) {
+            u.energy = ev.value; updateCard(ev.unit);
+            if (ev.delta && B.card) chip(ev.unit, 'np', 'np', '', (a) => { a.total += ev.delta; a.el.textContent = a.total < 0 && ev.value === 0 ? 'NP used' : `${a.total > 0 ? '+' : ''}${Math.round(a.total)} NP`; });
+          }
+          break;
         case 'sp':
           B.sides[ev.side].sp = ev.value;
           drawSP(ev.side);
+          sideChip(ev.side, ev.delta, ev.value);
           break;
-        case 'res': if (u) { u.res[ev.key] = ev.value; updateCard(ev.unit); } break;
+        case 'res':
+          if (u) {
+            u.res[ev.key] = ev.value; updateCard(ev.unit);
+            const rd = (K[u.key] && K[u.key].res || []).find((r) => r.key === ev.key);
+            if (rd && !rd.hidden && B.card) chip(ev.unit, 'res_' + ev.key, 'res', '', (a) => { a.el.textContent = `${rd.label} ${ev.value}${rd.meter || rd.max > 8 ? '' : '/' + rd.max}`; });
+          }
+          break;
         case 'advance':
         case 'delay':
-          if (u) { FX.float(unitEl(ev.unit), (ev.t === 'advance' ? 'Advance ' : 'Delay ') + Math.round(ev.pct * 100) + '%', ev.t === 'advance' ? 'buff' : 'debuff'); logLine(`${nm(ev.unit)} ${ev.t === 'advance' ? 'advanced' : 'delayed'} ${Math.round(ev.pct * 100)}%`); await sleep(100); }
+          if (u) { chip(ev.unit, null, 'move', (ev.t === 'advance' ? '⏩ Advance ' : '⏪ Delay ') + Math.round(ev.pct * 100) + '%'); FX.float(unitEl(ev.unit), (ev.t === 'advance' ? 'Advance ' : 'Delay ') + Math.round(ev.pct * 100) + '%', ev.t === 'advance' ? 'buff' : 'debuff'); logLine(`${nm(ev.unit)} ${ev.t === 'advance' ? 'advanced' : 'delayed'} ${Math.round(ev.pct * 100)}%`); await sleep(100); }
           break;
         case 'extra':
-          if (u) { FX.float(unitEl(ev.unit), 'EXTRA TURN!', 'big'); logLine(`${nm(ev.unit)} gets an extra turn`); await sleep(300); }
+          if (u) { chip(ev.unit, null, 'move', 'Extra turn!'); FX.float(unitEl(ev.unit), 'EXTRA TURN!', 'big'); logLine(`${nm(ev.unit)} gets an extra turn`); await sleep(300); }
           break;
         case 'ko':
           if (u) {
             u.alive = false; u.hp = 0; u.statuses = [];
             updateCard(ev.unit);
             if (!ev.vanish) FX.float(unitEl(ev.unit), 'KO', 'big');
+            if (B.card) chip(ev.unit, null, 'ko', ev.vanish ? 'Leaves' : 'KO');
             logLine(`${nm(ev.unit)} ${ev.vanish ? 'leaves the field' : 'is defeated'}`);
             if (u.summon) { const el = unitEl(ev.unit); if (el) setTimeout(() => el.remove(), 500); }
             await sleep(350);
           }
           break;
         case 'revive':
-          if (u) { u.hp = ev.hp; updateCard(ev.unit); FX.P.aura(unitEl(ev.unit), '#fff1a8'); FX.float(unitEl(ev.unit), h(ev.name) + '!', 'big'); logLine(`${nm(ev.unit)} survives — ${h(ev.name)}`); await sleep(500); }
+          if (u) { chip(ev.unit, null, 'heal', h(ev.name) + ' — revived'); u.hp = ev.hp; updateCard(ev.unit); FX.P.aura(unitEl(ev.unit), '#fff1a8'); FX.float(unitEl(ev.unit), h(ev.name) + '!', 'big'); logLine(`${nm(ev.unit)} survives — ${h(ev.name)}`); await sleep(500); }
           break;
         case 'summon': {
           B.mirror[ev.unit] = ev.snap;
@@ -555,6 +641,7 @@
             FX.P.ringFloor(c, '#45d6c2', { size: 1.6 });
           }
           logLine(`${h(ev.snap.name)} joins the battle`);
+          chip(ev.unit, null, 'buff', 'Summoned');
           await sleep(250);
           break;
         }
@@ -576,7 +663,8 @@
         default: break;
       }
     }
-    await sleep(250);
+    await sleep(B.pendingRead ? 700 : 250);
+    B.pendingRead = false;
     hideBanner();
     if (!B) return;
     // sync to authority
@@ -615,8 +703,8 @@
     B.opts = opts;
     if (ph.type === 'window') {
       const actor = B.mirror[ph.actor];
-      prompt.innerHTML = `<b>${h(actor ? actor.name : 'The enemy')}</b> is about to act.<br>Fire a Noble Phantasm first?`;
-      box.innerHTML = `<div class="ctl-who"><div><div class="nm">Response window</div><div class="st2">Your NP is ready</div></div></div>
+      prompt.innerHTML = '';
+      box.innerHTML = `<div class="ctl-who"><div><div class="nm">Response window</div><div class="st2"><b>${h(actor ? actor.name : 'The enemy')}</b> is about to act</div></div></div>
         <div><div class="windowbar">${opts.nps.map((n) => npBtn(n)).join('')}<button class="btn" id="pass">Continue ▶</button></div><div class="ctl-info" id="info" style="margin-top:8px">Fire now to strike before the enemy acts, or Continue to save it.</div></div>`;
       wireNP(box);
       document.getElementById('pass').onclick = () => send({ type: 'pass' });
@@ -627,8 +715,8 @@
     const bk = opts.basic.kind;
     const sk = opts.skill;
     const skillCostLbl = typeof sk.cost === 'number' ? `${sk.cost} SP` : `${Math.round(sk.cost.hp * 100)}% HP`;
-    prompt.innerHTML = `<b>${h(actor.name)}</b>'s turn — choose an action`;
-    box.innerHTML = `<div class="ctl-who"><div class="tok">${ICONS.token(kit, { uid: 'ctl' })}</div><div><div class="nm">${h(actor.name)}</div><div class="st2">${ICONS.cls(kit.cls, 14)} ${kit.cls} · ${ICONS.path(kit.path, 14)} ${kit.path}</div><div class="st2">Talent: ${h(kit.talent.name || '')}</div></div></div>
+    prompt.innerHTML = document.querySelector('#center .actcard') ? '' : `<b>${h(actor.name)}</b>'s turn — choose an action`;
+    box.innerHTML = `<div class="ctl-who"><div class="tok">${ICONS.token(kit, { uid: 'ctl' })}</div><div><div class="st2" style="color:var(--gold)">YOUR TURN</div><div class="nm">${h(actor.name)}</div><div class="st2">${ICONS.cls(kit.cls, 14)} ${kit.cls} · ${ICONS.path(kit.path, 14)} ${kit.path}</div><div class="st2">Talent: ${h(kit.talent.name || '')}</div></div></div>
       <div>
         <div class="ctl-actions">
           <button class="abtn ${bk === 'enh' ? 'enh' : 'basic'}" data-a="basic"><div class="t">${bk === 'enh' ? 'ENHANCED BASIC' : 'BASIC'}</div><div class="n">${h(kit[bk].name)}</div><div class="c" style="color:var(--sp)">+1 SP</div></button>

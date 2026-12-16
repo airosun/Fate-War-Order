@@ -167,6 +167,20 @@
   FWO.sumMods = sumMods;
 
   // ---------------------------------------------------------------- statuses
+
+  // short human text for a status' numbers, e.g. "+20% ATK, -10 SPD"
+  const MOD_LABEL = { atkPct: ['ATK', 1], defPct: ['DEF', 1], dmgPct: ['DMG', 1], dmgTaken: ['DMG taken', 1], spd: ['SPD', 0], spdPct: ['SPD', 1], effRes: ['Effect RES', 1], critRate: ['Crit Rate', 1], critDmg: ['Crit DMG', 1], energyRegen: ['Energy regen', 1] };
+  function modsText(s) {
+    if (s.key === 'shield') return Math.round(s.value || 0) + ' shield';
+    if (!s.mods) return '';
+    const m = s.perStack ? s.stacks : 1;
+    return Object.entries(s.mods).filter(([k, v]) => MOD_LABEL[k] && v).map(([k, v]) => {
+      const [lab, pct] = MOD_LABEL[k];
+      const val = v * m;
+      return (val > 0 ? '+' : '') + (pct ? Math.round(val * 100) + '%' : Math.round(val)) + ' ' + lab;
+    }).join(', ');
+  }
+  FWO.modsText = modsText;
   function getStatus(u, key, srcId) {
     return u.statuses.find((s) => s.key === key && (srcId == null || s.src === srcId));
   }
@@ -224,7 +238,8 @@
       if (stackable) s.stacks = Math.min(spec.max, s.stacks);
       tgt.statuses.push(s);
     }
-    emit(S, { t: 'status', unit: tgt.id, key: s.key, name: s.name, kind, op: 'add', stacks: s.stacks, dur: s.dur, value: s.value });
+    s.txt = modsText(s);
+    emit(S, { t: 'status', unit: tgt.id, key: s.key, name: s.name, kind, op: 'add', stacks: s.stacks, dur: s.dur, value: s.value, txt: s.txt });
     // global listeners (Lancelot copies buffs)
     if (kind === 'buff' && src) {
       for (const l of S.units) {
@@ -678,7 +693,7 @@
       id: u.id, side: u.side, key: u.key, name: u.name, cls: u.cls, path: u.path, summon: !!u.summon, ownerId: u.ownerId,
       hp: u.hp, maxHp: u.maxHp, energy: u.energy, maxEnergy: u.maxEnergy, alive: u.alive, untargetable: !!u.untargetable,
       slot: u.slot, res: Object.assign({}, u.res),
-      statuses: u.statuses.map((s) => ({ key: s.key, name: s.name, kind: s.kind, stacks: s.stacks, dur: s.dur, value: s.value })),
+      statuses: u.statuses.map((s) => ({ key: s.key, name: s.name, kind: s.kind, stacks: s.stacks, dur: s.dur, value: s.value, txt: s.txt || modsText(s) })),
     };
   }
   FWO.snapUnit = snapUnit;
