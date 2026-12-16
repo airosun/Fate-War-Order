@@ -1,0 +1,58 @@
+<div class="gal">
+  <header class="gal-head">
+    <h1 class="logo" style="font-size:42px">FATE WAR ORDER</h1>
+    <div style="color:var(--dim)">Asset gallery · iteration 1 · every icon, placeholder and animation made for the game. Each item has an ID: name it when asking for a change (e.g. "make <code>icon:burn</code> brighter" or "make <code>fx:np:artoria</code> longer").</div>
+  </header>
+
+  <section>
+    <h2>Status icons <span class="pill" id="stcount"></span></h2>
+    <p class="note">Frame color shows the kind: <b style="color:#45d6c2">teal = buff</b>, <b style="color:#ff5a6e">red = debuff</b>, <b style="color:#b886ff">purple = mark</b>. A small green/red arrow means up/down. Number at bottom-right = stacks, top-left = turns left (in battle).</p>
+    <div class="icongrid" id="statuses"></div>
+  </section>
+
+  <section>
+    <h2>Path icons</h2>
+    <div class="icongrid" id="paths"></div>
+    <h2>Class icons</h2>
+    <div class="icongrid" id="classes"></div>
+  </section>
+
+  <section>
+    <h2>Placeholder servant tokens <span class="pill">replace with real art later</span></h2>
+    <p class="note">Abstract cards: backdrop tinted by each servant's effect color, faint class symbol, monogram, Path stripe. Used everywhere a portrait will go (roster, battle cards, turn order, NP cut-in).</p>
+    <div class="tokgrid" id="tokens"></div>
+  </section>
+
+  <section>
+    <h2>Battle animations</h2>
+    <p class="note">Pick a servant and play each of their actions on the mock field. Damage numbers and status pops shown here are examples.</p>
+    <div class="stage-ctl">
+      <select id="who"></select>
+      <button class="btn" data-k="basic">Basic</button>
+      <button class="btn" data-k="enh" id="enhbtn">Enhanced</button>
+      <button class="btn" data-k="skill">Skill</button>
+      <button class="btn primary" data-k="np">Noble Phantasm</button>
+      <label style="margin-left:auto">Speed <select id="spd"><option>1</option><option>2</option><option>3</option></select></label>
+    </div>
+    <div class="stagewrap">
+      <div class="stage" id="stage">
+        <div class="row enemy" id="srow1"></div>
+        <div class="center"><div class="actbanner" id="sbanner"></div></div>
+        <div class="row ally" id="srow0"></div>
+        <div class="fxlayer" id="sfx"></div>
+      </div>
+    </div>
+    <div id="fxinfo" class="note"></div>
+    <h3>All animation styles</h3>
+    <p class="note">Every effect recipe in the game, by ID (<code>fx:&lt;style&gt;</code>). Click to play against the mock field.</p>
+    <div class="fxlist" id="fxlist"></div>
+    <h3>Floating text styles</h3>
+    <div class="fxlist" id="floats"></div>
+  </section>
+
+  <section>
+    <h2>Per-servant animation map</h2>
+    <p class="note">Which style each servant uses for each action. Color = their effect tint.</p>
+    <div style="overflow:auto"><table class="map" id="map"></table></div>
+  </section>
+</div>

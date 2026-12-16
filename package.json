@@ -1,0 +1,16 @@
+{
+  "name": "fate-war-order",
+  "version": "0.1.0",
+  "description": "Turn-based 4v4 servant battler (PvP + vs CPU). First iteration.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "sim": "node tools/sim.js 400 normal",
+    "gallery": "node tools/build-gallery.js"
+  },
+  "engines": { "node": ">=18" },
+  "dependencies": {
+    "express": "^4.21.2",
+    "socket.io": "^4.8.1"
+  }
+}

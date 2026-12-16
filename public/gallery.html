@@ -1,0 +1,93 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Fate War Order — Asset Gallery</title>
+<link rel="stylesheet" href="css/style.css"><style>
+.gal { max-width: 1200px; margin: 0 auto; padding: 18px; }
+.gal section { margin: 28px 0; }
+.gal h2 { border-bottom: 1px solid var(--line); padding-bottom: 6px; }
+.note { color: var(--dim); font-size: 14px; }
+code { background: #0f1422; border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; font-size: 12px; color: #ffe9a8; }
+.icongrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 8px; }
+.icard { display: flex; gap: 10px; align-items: flex-start; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px; }
+.ibig svg { display: block; }
+.iname { font-weight: 700; margin-top: 3px; }
+.idesc { font-size: 12.5px; color: #cfd6e8; }
+.kind { font-size: 10px; font-weight: 800; text-transform: uppercase; padding: 0 5px; border-radius: 4px; color: #0b0d14; }
+.kind.buff { background: #45d6c2; } .kind.debuff { background: #ff5a6e; } .kind.mark { background: #b886ff; }
+.tokgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.tcard { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; font-size: 11px; }
+.tcard .token { width: 100%; aspect-ratio: 100/130; display: block; }
+.tcard .tname { padding: 3px 5px 0; min-height: 28px; }
+.tcard code { margin: 0 5px 5px; display: inline-block; font-size: 10px; }
+.stage-ctl { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+.stagewrap { border: 1px solid var(--line); border-radius: 14px; background: radial-gradient(ellipse at center, #1b2440, #0b0e17); }
+.stage { position: relative; height: 560px; display: flex; flex-direction: column; justify-content: space-between; padding: 14px; overflow: hidden; }
+.stage .ucard { width: 128px; }
+.fxlist { display: flex; flex-wrap: wrap; gap: 6px; }
+table.map { border-collapse: collapse; font-size: 13px; width: 100%; }
+table.map td, table.map th { border-bottom: 1px solid var(--line); padding: 5px 8px; text-align: left; }
+.sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+</style></head><body>
+<div class="topbar"><a class="btn ghost" href="/" style="text-decoration:none;color:inherit">← Game</a><h2>Asset Gallery</h2></div>
+<div class="gal">
+  <header class="gal-head">
+    <h1 class="logo" style="font-size:42px">FATE WAR ORDER</h1>
+    <div style="color:var(--dim)">Asset gallery · iteration 1 · every icon, placeholder and animation made for the game. Each item has an ID: name it when asking for a change (e.g. "make <code>icon:burn</code> brighter" or "make <code>fx:np:artoria</code> longer").</div>
+  </header>
+
+  <section>
+    <h2>Status icons <span class="pill" id="stcount"></span></h2>
+    <p class="note">Frame color shows the kind: <b style="color:#45d6c2">teal = buff</b>, <b style="color:#ff5a6e">red = debuff</b>, <b style="color:#b886ff">purple = mark</b>. A small green/red arrow means up/down. Number at bottom-right = stacks, top-left = turns left (in battle).</p>
+    <div class="icongrid" id="statuses"></div>
+  </section>
+
+  <section>
+    <h2>Path icons</h2>
+    <div class="icongrid" id="paths"></div>
+    <h2>Class icons</h2>
+    <div class="icongrid" id="classes"></div>
+  </section>
+
+  <section>
+    <h2>Placeholder servant tokens <span class="pill">replace with real art later</span></h2>
+    <p class="note">Abstract cards: backdrop tinted by each servant's effect color, faint class symbol, monogram, Path stripe. Used everywhere a portrait will go (roster, battle cards, turn order, NP cut-in).</p>
+    <div class="tokgrid" id="tokens"></div>
+  </section>
+
+  <section>
+    <h2>Battle animations</h2>
+    <p class="note">Pick a servant and play each of their actions on the mock field. Damage numbers and status pops shown here are examples.</p>
+    <div class="stage-ctl">
+      <select id="who"></select>
+      <button class="btn" data-k="basic">Basic</button>
+      <button class="btn" data-k="enh" id="enhbtn">Enhanced</button>
+      <button class="btn" data-k="skill">Skill</button>
+      <button class="btn primary" data-k="np">Noble Phantasm</button>
+      <label style="margin-left:auto">Speed <select id="spd"><option>1</option><option>2</option><option>3</option></select></label>
+    </div>
+    <div class="stagewrap">
+      <div class="stage" id="stage">
+        <div class="row enemy" id="srow1"></div>
+        <div class="center"><div class="actbanner" id="sbanner"></div></div>
+        <div class="row ally" id="srow0"></div>
+        <div class="fxlayer" id="sfx"></div>
+      </div>
+    </div>
+    <div id="fxinfo" class="note"></div>
+    <h3>All animation styles</h3>
+    <p class="note">Every effect recipe in the game, by ID (<code>fx:&lt;style&gt;</code>). Click to play against the mock field.</p>
+    <div class="fxlist" id="fxlist"></div>
+    <h3>Floating text styles</h3>
+    <div class="fxlist" id="floats"></div>
+  </section>
+
+  <section>
+    <h2>Per-servant animation map</h2>
+    <p class="note">Which style each servant uses for each action. Color = their effect tint.</p>
+    <div style="overflow:auto"><table class="map" id="map"></table></div>
+  </section>
+</div>
+
+<script src="js/engine.js"></script>
+<script src="js/kits.js"></script>
+<script src="js/icons.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/gallery.js"></script></body></html>
